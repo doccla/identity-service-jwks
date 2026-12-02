@@ -49,9 +49,7 @@ jobs:
       - name: Upload key sets
         run: |
           for dir in production non-production; do
-            aws s3 sync "${dir}" "s3://${ORIGIN_BUCKET}/${dir}" \
-              --delete \
-              --exclude "*" --include "*.json" \
+            aws s3 cp "${dir}/jwks.json" "s3://${ORIGIN_BUCKET}/${dir}/jwks.json" \
               --content-type application/json
           done
 
