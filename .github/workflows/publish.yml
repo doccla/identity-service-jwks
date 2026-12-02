@@ -50,7 +50,8 @@ jobs:
         run: |
           for dir in production non-production; do
             aws s3 cp "${dir}/jwks.json" "s3://${ORIGIN_BUCKET}/${dir}/jwks.json" \
-              --content-type application/json
+              --content-type application/json \
+              --cache-control "public, max-age=300"
           done
 
       - name: Clear the CloudFront cache
