@@ -40,6 +40,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check this run is for the head of main
+        run: |
+          head_sha=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ -z "${head_sha}" ] || [ "${GITHUB_SHA}" != "${head_sha}" ]; then
+            echo "::error::This run is for ${GITHUB_SHA} but main is at ${head_sha:-an unknown commit}. Run the workflow from main to publish the current key sets."
+            exit 1
+          fi
+
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: ${{ env.ROLE_ARN }}
