@@ -1,0 +1,44 @@
+name: Validate JWKS
+
+on:
+  pull_request:
+    paths:
+      - production/**
+      - non-production/**
+      - .github/workflows/validate.yml
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check each key set is well formed
+        run: |
+          for dir in production non-production; do
+            if [ "$(head -c 3 "${dir}/jwks.json" | od -An -tx1 | tr -d ' \n')" = "efbbbf" ]; then
+              echo "::error file=${dir}/jwks.json::Starts with a byte order mark, which strict JSON parsers reject"
+              exit 1
+            fi
+            jq --exit-status --slurp '
+              length == 1
+              and (.[0]
+                | type == "object"
+                and (.keys | type == "array" and length > 0)
+                and all(.keys[];
+                  type == "object"
+                  and (.kid | type == "string" and length > 0)
+                  and (.kty | type == "string" and length > 0)
+                  and .kty != "oct"
+                  and ([keys[] | select(IN("d", "p", "q", "dp", "dq", "qi", "oth", "k"))] | length == 0)
+                  and (.kty != "RSA" or ((.n | type == "string" and length > 0) and (.e | type == "string" and length > 0))))
+                and ((.keys | map(.kid) | unique | length) == (.keys | length)))
+            ' "${dir}/jwks.json" > /dev/null \
+              || { echo "::error file=${dir}/jwks.json::Not a single JSON object with a non-empty keys array of uniquely named public keys"; exit 1; }
+          done
